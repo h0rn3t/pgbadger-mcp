@@ -18,7 +18,7 @@ make test      # go test ./...
 
 ## Environment Variables
 
-- `PGBADGER_URL` — base URL of the published pgBadger report directory (required at call time, e.g. `http://10.176.24.93/pgbadger/datahub_test/`)
+- `PGBADGER_URL` — base URL of the published pgBadger report directory (required at call time, e.g. `http://10.10.10.10/pgbadger/datahub_test/`)
 - `PGBADGER_TIMEOUT` — HTTP timeout (default `30s`)
 - `PGBADGER_BASIC_AUTH` — optional `user:pass` for HTTP Basic auth
 
@@ -97,4 +97,4 @@ Flags must precede positional args (stdlib `flag` limitation).
 - **Report discovery needs directory autoindex** on the host (it is on for the test host). With autoindex off, `list-reports`/latest-day can't enumerate; pass an explicit `--date`/`--week`, which fetches directly.
 - **Test MCP stdio**: `printf '{"jsonrpc":"2.0","id":1,"method":"initialize",...}\n' | PGBADGER_URL=... ./pgbadger-mcp` to verify the server responds and lists 13 tools.
 - **Claude Code MCP config**: managed via `claude mcp add/remove -s user`, stored in `~/.claude.json`.
-- **Test host**: `http://10.176.24.93/pgbadger/datahub_test/` (pgBadger v13.2) is used for the parser fixture and live checks.
+- **Test host**: `http://10.10.10.10/pgbadger/datahub_test/` (pgBadger v13.2) is used for the parser fixture and live checks.
