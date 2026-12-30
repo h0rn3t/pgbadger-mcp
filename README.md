@@ -19,6 +19,7 @@ Reports are addressed by **period**: a day (`--date 2026-06-09`), a week (`--wee
 | `most_frequent_queries` | `frequent-queries` | Most frequent (normalized) queries |
 | `time_consuming_queries` | `time-consuming-queries` | Most time-consuming queries |
 | `normalized_slowest_queries` | `normalized-queries` | Normalized queries by average duration |
+| `search_queries` | `search-queries` | Find SQL fragments across query, bind and prepare rankings |
 | `get_events` | `events` | Errors/events + log-level totals |
 | `get_connections` | `connections` | Connection activity |
 | `get_sessions` | `sessions` | Session activity |
@@ -59,6 +60,29 @@ Conventions:
 - Results go to stdout; errors go to stderr.
 - Exit codes: `0` success, `1` operation error, `2` usage error.
 
+### Search ranked queries
+
+This search finds statements that mention both `orders` and `status` and
+have a saved example in a ten-minute window.
+
+```bash
+pgbadger-mcp search-queries --date 2026-06-09 --term orders --term status \
+  --timezone Europe/Paris --from-utc 2026-06-09T14:05:00Z --to-utc 2026-06-09T14:15:00Z
+```
+
+Pass one to eight `--term` flags (`terms` in MCP). All fragments must occur
+in the masked SQL, ignoring case and repeated whitespace. Use `--phase`
+to select `query`, `bind` or `prepare`. Matches across rankings share one
+set of report totals. The display limits apply after matching.
+
+The optional `from_utc` and `to_utc` bounds are inclusive. They filter the
+examples pgBadger saved, so an empty result cannot rule out other executions.
+Counts and total duration cover the full report. Search shows up to five
+sample timestamps and durations per match and never prints example SQL.
+It masks ordinary single-quoted strings and numbers and skips statements
+with comments, double or dollar quotes, or backslashes. Identifiers remain
+visible. Other query views keep their existing output.
+
 ## Prerequisites
 
 - Go 1.25+
@@ -88,6 +112,7 @@ go install github.com/h0rn3t/pgbadger-mcp/cmd/pgbadger-mcp@latest
 | `PGBADGER_URL` | Base URL of the published pgBadger report directory (required), e.g. `http://reports.example.com/pgbadger/prod/` |
 | `PGBADGER_TIMEOUT` | HTTP timeout, e.g. `45s` (default `30s`) |
 | `PGBADGER_BASIC_AUTH` | Optional `user:pass` for HTTP Basic auth |
+| `PGBADGER_TIMEZONE` | Time zone of the report's local sample timestamps (default `UTC`). Override with `--timezone` or MCP `timezone`. |
 
 ### Claude Code
 

@@ -21,6 +21,10 @@ type Meta struct {
 type Row struct {
 	Cells []Stat // scalar columns (column header → value), excluding the body column
 	Body  string // SQL text or error message from the last column
+
+	// Only normalized rankings have searchable SQL and saved example metadata.
+	searchSQL string
+	samples   []localSample
 }
 
 // Table is a parsed report table (query lists, events, etc.).
