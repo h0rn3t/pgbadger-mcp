@@ -3,6 +3,7 @@ package pgbadger
 import (
 	"html"
 	"regexp"
+	"slices"
 	"strings"
 
 	xhtml "golang.org/x/net/html"
@@ -14,6 +15,8 @@ var tableIDs = map[string]string{
 	"time-consuming": "time-consuming-queries-table",
 	"frequent":       "most-frequent-queries-table",
 	"normalized":     "normalized-slowest-queries-table",
+	"bind":           "time-consuming-bind-table",
+	"prepare":        "time-consuming-prepare-table",
 	"events":         "most-frequent-errors-events-table",
 	"temp-largest":   "queries-generating-largest-temporary-files-table",
 	"locks-types":    "locks-types-table",
@@ -50,9 +53,9 @@ func ParseReport(htmlStr string, period Period, url string) (*Report, error) {
 	}
 
 	// 1. Figures, grouped by slide.
-	slices := sliceSlides(htmlStr)
+	slides := sliceSlides(htmlStr)
 	for group, slideID := range groupSlides {
-		if seg, ok := slices[slideID]; ok {
+		if seg, ok := slides[slideID]; ok {
 			if figs := extractFigures(seg); len(figs) > 0 {
 				r.Groups[group] = figs
 			}
@@ -68,7 +71,7 @@ func ParseReport(htmlStr string, period Period, url string) (*Report, error) {
 		indexByID(doc, index)
 		for name, id := range tableIDs {
 			if node, ok := index[id]; ok {
-				if t, ok := parseTable(node); ok {
+				if t, ok := parseTable(node, slices.Contains(queryRankings, name)); ok {
 					r.Tables[name] = t
 				}
 			}
@@ -175,7 +178,7 @@ func indexByID(n *xhtml.Node, out map[string]*xhtml.Node) {
 
 // parseTable turns a <table> node into a Table. The final column is treated as
 // the body (SQL text or error message) and read from its `div.sql` when present.
-func parseTable(table *xhtml.Node) (Table, bool) {
+func parseTable(table *xhtml.Node, ranking bool) (Table, bool) {
 	var t Table
 	// Column headers from the table's OWN <thead> only (not nested detail tables).
 	thead := firstElement(table, "thead")
@@ -203,6 +206,9 @@ func parseTable(table *xhtml.Node) (Table, bool) {
 		for i, td := range tds {
 			if i == bodyIdx {
 				row.Body = bodyText(td)
+				if ranking && t.Columns[i] == "Query" && len(tds) == len(t.Columns) {
+					row.searchSQL, row.samples = rankedQuery(td)
+				}
 			} else if i < len(t.Columns) {
 				row.Cells = append(row.Cells, Stat{Label: t.Columns[i], Value: cleanNodeText(td, scalarSkip)})
 			}

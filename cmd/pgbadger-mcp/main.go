@@ -40,7 +40,8 @@ func runMCP(client *pgbadger.Client) int {
 Reports are addressed by period: a day (date=YYYY-MM-DD), a week (week=N), or the
 latest available day when neither is given. Start with list_reports to discover
 what is published, get_summary for an overview, then drill into slowest_queries,
-time_consuming_queries, get_events, and the connection/session/checkpoint/temp/lock/vacuum views.`),
+time_consuming_queries, get_events, and the connection/session/checkpoint/temp/lock/vacuum views.
+Use search_queries to find SQL fragments across rankings or filter by saved sample time.`),
 	)
 
 	tools.RegisterAll(s, client)

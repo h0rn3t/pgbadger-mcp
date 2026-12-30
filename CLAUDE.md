@@ -21,6 +21,7 @@ make test      # go test ./...
 - `PGBADGER_URL` — base URL of the published pgBadger report directory (required at call time, e.g. `http://10.10.10.10/pgbadger/datahub_test/`)
 - `PGBADGER_TIMEOUT` — HTTP timeout (default `30s`)
 - `PGBADGER_BASIC_AUTH` — optional `user:pass` for HTTP Basic auth
+- `PGBADGER_TIMEZONE` — report time zone for search samples (default `UTC`)
 
 The server starts even when `PGBADGER_URL` is unset (so `tools/list` works); the missing-URL error surfaces on the first tool call.
 
@@ -79,6 +80,7 @@ Flags must precede positional args (stdlib `flag` limitation).
 | `most_frequent_queries` | Most frequent queries |
 | `time_consuming_queries` | Most time-consuming queries |
 | `normalized_slowest_queries` | Normalized queries by average duration |
+| `search_queries` | Search SQL rankings by fragment, phase and saved sample time |
 | `get_events` | Errors/events + log-level totals |
 | `get_connections` / `get_sessions` | Connection / session activity |
 | `get_checkpoints` / `get_temp_files` / `get_locks` / `get_vacuum` | Operational sections |
@@ -95,6 +97,6 @@ Flags must precede positional args (stdlib `flag` limitation).
 
 - **Tested pgBadger version: v13.2.** The parser keys off pgBadger's stable anchors/classes (slide ids like `connections-slide`, table ids like `slowest-individual-queries-table`, `span.figure`/`span.figure-label`). A different pgBadger major version may move markup — re-capture `internal/pgbadger/testdata/day_*.html` and adjust `parse.go`.
 - **Report discovery needs directory autoindex** on the host (it is on for the test host). With autoindex off, `list-reports`/latest-day can't enumerate; pass an explicit `--date`/`--week`, which fetches directly.
-- **Test MCP stdio**: `printf '{"jsonrpc":"2.0","id":1,"method":"initialize",...}\n' | PGBADGER_URL=... ./pgbadger-mcp` to verify the server responds and lists 13 tools.
+- **Test MCP stdio**: `printf '{"jsonrpc":"2.0","id":1,"method":"initialize",...}\n' | PGBADGER_URL=... ./pgbadger-mcp` to verify the server responds and lists 14 tools.
 - **Claude Code MCP config**: managed via `claude mcp add/remove -s user`, stored in `~/.claude.json`.
 - **Test host**: `http://10.10.10.10/pgbadger/datahub_test/` (pgBadger v13.2) is used for the parser fixture and live checks.

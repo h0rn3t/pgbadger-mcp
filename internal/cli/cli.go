@@ -40,6 +40,8 @@ func Run(args []string, client *pgbadger.Client) int {
 		return runQueryView(client, "time-consuming-queries", args[1:], "Time consuming queries", "time-consuming")
 	case "normalized-queries":
 		return runQueryView(client, "normalized-queries", args[1:], "Normalized slowest queries", "normalized")
+	case "search-queries":
+		return cmdSearchQueries(client, args[1:])
 	case "events":
 		return runView(client, "events", args[1:], true, func(r *pgbadger.Report, cf *commonFlags) string {
 			return tools.FormatEvents(r, cf.limit, cf.maxq)
@@ -79,6 +81,7 @@ Query views (--date YYYY-MM-DD | --week N, default latest day):
   frequent-queries          Most frequent queries
   time-consuming-queries    Most time-consuming queries
   normalized-queries        Normalized slowest queries
+  search-queries            Find ranked SQL by fragment and saved sample time
 
 Event & operational views:
   events                    Errors/events + log-level totals
@@ -99,6 +102,7 @@ Environment:
   PGBADGER_URL              Base URL of the published pgBadger reports (required)
   PGBADGER_TIMEOUT          HTTP timeout (default 30s)
   PGBADGER_BASIC_AUTH       Optional "user:pass" for HTTP Basic auth
+  PGBADGER_TIMEZONE         Report time zone for search samples (default UTC)
 `)
 }
 
@@ -148,6 +152,34 @@ func runStatsView(client *pgbadger.Client, name string, args []string, title, gr
 	return runView(client, name, args, false, func(r *pgbadger.Report, _ *commonFlags) string {
 		return tools.FormatStats(title, r, group)
 	})
+}
+
+func cmdSearchQueries(client *pgbadger.Client, args []string) int {
+	fs := flag.NewFlagSet("search-queries", flag.ContinueOnError)
+	cf := addCommon(fs, true)
+	var terms []string
+	fs.Func("term", "Required SQL fragment (repeat up to 8 times to match all)", func(s string) error {
+		terms = append(terms, s)
+		return nil
+	})
+	phase := fs.String("phase", "", "Limit to query, bind or prepare")
+	from := fs.String("from-utc", "", "Inclusive sample start, e.g. 2026-06-09T14:05:00Z")
+	to := fs.String("to-utc", "", "Inclusive sample end in UTC")
+	zone := fs.String("timezone", "", "Report time zone, e.g. Europe/Paris (default PGBADGER_TIMEZONE or UTC)")
+	if code, ok := parseFlagsOnly(fs, args); !ok {
+		return code
+	}
+	q, err := pgbadger.NewQuerySearch(terms, *phase, *from, *to, *zone)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	r, err := client.Report(context.Background(), cf.date, cf.week, cf.force)
+	if err != nil {
+		return failf("%v", err)
+	}
+	fmt.Println(tools.FormatQuerySearch(r, q, cf.limit, cf.maxq))
+	return 0
 }
 
 func cmdListReports(client *pgbadger.Client, args []string) int {

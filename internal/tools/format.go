@@ -6,6 +6,7 @@ package tools
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/h0rn3t/pgbadger-mcp/internal/pgbadger"
 )
@@ -92,6 +93,42 @@ func FormatQueries(title string, r *pgbadger.Report, table string, limit, maxQue
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s — %s (top %d of %d)\n%s\n", title, r.Period.String(), min(limit, len(t.Rows)), len(t.Rows), r.URL)
 	writeRows(&b, t, limit, maxQuery)
+	return b.String()
+}
+
+// FormatQuerySearch renders report totals separately from retained examples.
+func FormatQuerySearch(r *pgbadger.Report, q pgbadger.QuerySearch, limit, maxQuery int) string {
+	matches, present := r.SearchQueries(q)
+	var b strings.Builder
+	b.WriteString(header("Query search", r))
+	if !present {
+		return b.String() + "\n" + notPresent("Selected query ranking", r)
+	}
+	if limit <= 0 {
+		limit = DefaultLimit
+	}
+	if maxQuery <= 0 {
+		maxQuery = DefaultMaxQueryChars
+	}
+	shown := min(limit, len(matches))
+	fmt.Fprintf(&b, "\nShowing %d of %d matches. Totals cover the full report.\n", shown, len(matches))
+	fmt.Fprintf(&b, "Times cover saved examples only (report zone: %s).\n", q.Location)
+	for _, m := range matches[:shown] {
+		fmt.Fprintf(&b, "\n%s [%s]  Executions=%s  Total duration=%s\n",
+			m.Phase, strings.Join(m.Rankings, ", "), m.Executions, m.Total)
+		fmt.Fprintf(&b, "    %s\n", truncate(m.SQL, maxQuery))
+		const maxSamples = 5
+		for _, sample := range m.Samples[:min(maxSamples, len(m.Samples))] {
+			fmt.Fprintf(&b, "    %s", sample.At.UTC().Format(time.RFC3339))
+			if q.Location != time.UTC {
+				fmt.Fprintf(&b, " (%s local)", sample.At.Format(time.DateTime))
+			}
+			fmt.Fprintf(&b, "  %s\n", sample.Duration)
+		}
+		if len(m.Samples) > maxSamples {
+			fmt.Fprintf(&b, "    … %d more samples\n", len(m.Samples)-maxSamples)
+		}
+	}
 	return b.String()
 }
 
